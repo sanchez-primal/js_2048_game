@@ -3,12 +3,6 @@
 const { ACTIONS, STATUSES } = require('../shared/constants');
 
 class Game {
-  #state;
-  #initialState;
-  // TODO!: change lastIndex into lastRowIndex and lastColIndex
-  // ! and apply respectively.
-  #lastIndex = 3;
-
   #MOVEMENT_ACTIONS = new Set([
     ACTIONS.MOVE_LEFT,
     ACTIONS.MOVE_RIGHT,
@@ -16,9 +10,14 @@ class Game {
     ACTIONS.MOVE_DOWN,
   ]);
 
-  #score = 0;
+  #initialState;
+  // TODO!: change lastIndex into lastRowIndex and lastColIndex
+  // ! and apply respectively.
+  #lastIndex = 3;
+
+  #state;
   #status = STATUSES.IDLE;
-  // it would be better to post events when the status changes.
+  #score = 0;
   #emptyCellCount = 0;
 
   /**
@@ -44,18 +43,26 @@ class Game {
     ],
   ) {
     // TODO: Do everything with one-dimension Uint32Array!
-    // TODO: ... Or a smaller Uint array for just the power
-    // TODO: ... + math out the conversion everywhere.
+    // TODO:    Or a smaller Uint array for just the power
+    // TODO:    + math out the conversion to 2D everywhere.
+
     // TODO!: Check for 2^n in every cell!
 
     if (initialState.length !== 4 || initialState[0].length !== 4) {
       throw new Error('The field size should be 4x4.');
-      // TODO?: don't just throw
-      // TODO: better check for col amount.
+      // TODO: Don't just throw?
+      // TODO: Better check for col amount.
     }
 
-    this.#state = initialState;
-    this.#initialState = initialState; // TODO: stringify and parse maybe.
+    this.#initialState = this.deepCopy2DState(initialState);
+    // TODO: stringify and parse maybe.
+
+    this.assemble(initialState);
+  }
+
+  assemble(state) {
+    this.#state = state;
+    // ? Does the place where the state is stored make a difference?
 
     this.countEmptyCells();
 
@@ -68,9 +75,21 @@ class Game {
       this.#emptyCellCount--;
     }
 
-    if (this.#emptyCellCount === 0 && !this.isMergePossible()) {
-      this.#status = STATUSES.LOOSE;
+    if (this.#state.some((row) => row.some((cell) => cell === 2048))) {
+      this.#status = STATUSES.WIN;
+      // ! this logic is damn crooked. The button is initially restart,
+      // ! but the styles don't change. And the message doesn't hide.
     }
+
+    // three loops...
+
+    if (this.#emptyCellCount === 0 && !this.isMergePossible()) {
+      this.#status = STATUSES.LOSE;
+    }
+  }
+
+  deepCopy2DState(state) {
+    return state.map((row) => [...row.map((cell) => cell)]);
   }
 
   countEmptyCells() {
@@ -184,12 +203,14 @@ class Game {
    * Maps `(lineIndex, cellIndex)` to `[rowIndex, colIndex]`.
    */
   #mainGameplayLoop(mapIndices) {
-    // TODO-1: Extract loops into methods?
-    // TODO-2: Separate merging and shifting from checks?
-    // TODO-2:    Do checks in another loop kinda?
+    // TODO: Extract loops into methods?
+    // TODO: Separate merging and shifting from checks?
+    // TODO:    Do checks in another loop kinda?
+    // TODO: COMBINE everything in just one loop instead?
+    // TODO:    For research purposes.
     // > Configuration
-    // ! (only if grids can be of different size)
     // TODO: These indices have to be mapped too!
+    // TODO:    (only if grids can be of different size)
     const lastLineIndex = this.#lastIndex;
     const lastCellIndex = this.#lastIndex;
 
@@ -237,10 +258,12 @@ class Game {
         // * One of them becomes empty, so increase empty count:
         this.#emptyCellCount++;
 
-        haveTilesMoved = true;
-        // * The move finishes in the next loop.
-        // * This can also be named haveTilesMerged,
-        // * if distinguishing is important.
+        if (!haveTilesMoved) {
+          haveTilesMoved = true;
+          // * The move finishes in the next loop.
+          // * This can also be named haveTilesMerged,
+          // * if distinguishing is important.
+        }
 
         scoreIncrease += 2 * accumulatorValue;
 
@@ -384,9 +407,10 @@ class Game {
             break;
           }
 
+          currentTile = nextTile;
+
           // > Cross-line
           if (lineIndex === 0) {
-            currentTile = nextTile;
             break;
           }
 
@@ -399,8 +423,6 @@ class Game {
             wouldNextMoveBePossibleAfterSpawning = true;
             break;
           }
-
-          currentTile = nextTile;
 
           break;
         }
@@ -479,7 +501,7 @@ class Game {
       !wouldNextMoveBePossibleAfterSpawning &&
       this.#status !== STATUSES.WIN
     ) {
-      this.#status = STATUSES.LOOSE;
+      this.#status = STATUSES.LOSE;
     }
   }
 
@@ -541,7 +563,8 @@ class Game {
    */
   restart() {
     this.#status = STATUSES.PLAYING;
-    this.#state = this.#initialState;
+    this.assemble(this.deepCopy2DState(this.#initialState));
+    this.#score = 0;
   }
 
   spawnTile() {

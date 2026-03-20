@@ -10,7 +10,7 @@ const STATUSES = {
   IDLE: 'IDLE',
   PLAYING: 'PLAYING',
   WIN: 'WIN',
-  LOOSE: 'LOOSE',
+  LOSE: 'LOSE',
 };
 
 module.exports = { ACTIONS, STATUSES };
